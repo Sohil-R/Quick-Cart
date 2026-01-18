@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>ShopEase — User Panel (Local Auth)</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    /* Simple responsive styling (mobile-first) */
+    :root{
+      --bg:#f7fafc; --card:#ffffff; --muted:#64748b; --accent:#0ea5a4; --accent2:#7c3aed;
+      --radius:12px; --shadow:0 8px 30px rgba(12,38,76,0.06); font-family:Poppins,system-ui,-apple-system,"Segoe UI",Roboto,Arial;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;height:100%;background:linear-gradient(180deg,var(--bg),#eef2ff)}
+    a{color:inherit;text-decoration:none}
+    header{background:linear-gradient(90deg,var(--accent),var(--accent2));color:white;padding:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:50}
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:44px;height:44px;border-radius:10px;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-weight:800}
+    .search{flex:1;margin:0 12px}
+    .search input{width:100%;padding:8px 12px;border-radius:10px;border:0}
+    .nav-actions{display:flex;gap:8px;align-items:center}
+    .btn{background:white;padding:8px 12px;border-radius:10px;font-weight:700;cursor:pointer;border:0}
+    .btn.outline{background:transparent;border:1px solid rgba(255,255,255,0.12);color:white}
+    main{max-width:1200px;margin:18px auto;padding:12px}
+    .card{background:var(--card);padding:12px;border-radius:12px;box-shadow:var(--shadow)}
+    .products{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+    .product .thumb{height:160px;border-radius:10px;overflow:hidden;background:#f6f9ff}
+    .product .thumb img{width:100%;height:100%;object-fit:cover}
+    .muted{color:var(--muted)}
+    .drawer{position:fixed;right:-420px;top:0;width:380px;height:100%;background:var(--card);box-shadow:-10px 0 30px rgba(12,38,76,0.12);padding:16px;transition:right .26s ease;z-index:200}
+    .drawer.open{right:0}
+    .list-item{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9}
+    .list-item img{width:56px;height:48px;object-fit:cover;border-radius:8px}
+    .modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.98);opacity:0;visibility:hidden;background:var(--card);border-radius:12px;padding:18px;box-shadow:0 30px 60px rgba(12,38,76,0.12);width:92%;max-width:920px;transition:all .16s ease;z-index:300}
+    .modal.open{transform:translate(-50%,-50%) scale(1);opacity:1;visibility:visible}
+    .grid{display:grid;gap:12px}
+    .cols-2{grid-template-columns:1fr 1fr}
+    .toast-wrap{position:fixed;left:50%;transform:translateX(-50%);top:18px;z-index:400;display:flex;flex-direction:column;gap:8px}
+    .toast{background:#0f1724;color:white;padding:10px 14px;border-radius:10px;box-shadow:0 10px 30px rgba(2,6,23,0.6)}
+    footer{max-width:1200px;margin:20px auto;padding:12px;text-align:center;color:var(--muted)}
+    @media(min-width:900px){ .hero{grid-template-columns:2fr 1fr} }
+
+    /* small helpers */
+    .outline-btn{border:1px solid #e6eef7;padding:8px 10px;border-radius:10px;background:transparent;cursor:pointer}
+    .price{font-weight:800;color:var(--accent2)}
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <header>
+    <div class="brand">
+      <div class="logo">SE</div>
+      <div>
+        <div style="font-weight:800">ShopEase</div>
+        <div style="font-size:12px;color:rgba(255,255,255,0.9)">Curated products — buy or order</div>
+      </div>
+    </div>
+
+    <div class="search">
+      <input id="search" placeholder="Search products by name or description" aria-label="Search products">
+    </div>
+
+    <div class="nav-actions">
+      <button id="btnWishlist" class="btn">Wishlist (<span id="wishCount">0</span>)</button>
+      <button id="btnCart" class="btn">Cart (<span id="cartCount">0</span>)</button>
+      <button id="btnAuth" class="btn outline" aria-haspopup="dialog">Login</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card hero">
+      <div>
+        <h1>Find products you can trust</h1>
+        <p class="muted">Honest reviews. Click Buy to open merchant (Amazon) or add to cart and place a simulated order.</p>
+        <div style="margin-top:12px">
+          <button id="btnShop" class="btn">Shop Featured</button>
+          <button id="btnAbout" class="btn outline">About</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="background:linear-gradient(90deg,var(--accent),var(--accent2));padding:12px;border-radius:10px;color:white">
+          <div style="font-weight:800">Top seller</div><div style="font-size:13px">BenQ TH690i</div>
+        </div>
+      </div>
+    </section>
+
+    <section style="margin-top:14px" class="card">
+      <div style="display:flex;gap:8px;margin-bottom:12px">
+        <input id="filterName" placeholder="Filter by name..." aria-label="Filter by name" style="flex:1;padding:8px;border-radius:8px;border:1px solid #e6eef7">
+        <select id="sortSelect" aria-label="Sort" style="padding:8px;border-radius:8px;border:1px solid #e6eef7">
+          <option value="featured">Featured</option><option value="name-asc">Name A → Z</option>
+        </select>
+        <button id="clearFilters" class="btn outline">Clear</button>
+      </div>
+
+      <h3>Featured</h3>
+      <div id="featured" class="products" style="margin-top:8px"></div>
+
+      <h3 style="margin-top:16px">All products</h3>
+      <div id="productGrid" class="products" style="margin-top:12px" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <!-- Cart & Wishlist Drawers -->
+  <aside id="cartDrawer" class="drawer" aria-hidden="true">
+    <h3>Cart</h3>
+    <div id="cartList"></div>
+    <div style="margin-top:12px;font-weight:800">Total: $<span id="cartTotal">0.00</span></div>
+    <div style="margin-top:12px;display:flex;gap:8px">
+      <button id="checkoutBtn" class="btn" style="background:linear-gradient(90deg,var(--accent),var(--accent2));color:white">Place Order</button>
+      <button id="closeCart" class="btn outline">Close</button>
+    </div>
+  </aside>
+
+  <aside id="wishDrawer" class="drawer" aria-hidden="true">
+    <h3>Wishlist</h3>
+    <div id="wishList"></div>
+    <div style="margin-top:12px;display:flex;gap:8px">
+      <button id="closeWish" class="btn outline">Close</button>
+    </div>
+  </aside>
+
+  <!-- Product modal -->
+  <div id="productModal" class="modal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <strong id="modalTitle">Product</strong>
+      <div>
+        <button id="modalSave" class="btn outline">Save</button>
+        <button id="modalClose" class="btn outline">Close</button>
+      </div>
+    </div>
+    <div class="grid cols-2">
+      <div><img id="modalImage" src="" alt="" style="width:100%;height:320px;object-fit:cover;border-radius:10px"></div>
+      <div>
+        <div id="modalDesc" class="muted"></div>
+        <div style="margin-top:12px;font-size:20px;font-weight:800" id="modalPrice"></div>
+        <div style="margin-top:12px;display:flex;gap:8px">
+          <a id="modalBuy" class="btn" target="_blank" rel="nofollow noopener noreferrer sponsored">Buy on Amazon</a>
+          <button id="modalAddCart" class="btn outline">Add to Cart</button>
+        </div>
+        <div style="margin-top:14px"><h4>Features</h4><ul id="modalFeatures" class="muted"></ul></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auth modal (localStorage auth) -->
+  <div id="authModal" class="modal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <strong id="authTitle">Login</strong>
+      <button id="authClose" class="btn outline">Close</button>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-bottom:8px">
+      <button id="showLogin" class="btn">Login</button>
+      <button id="showRegister" class="btn outline">Register</button>
+    </div>
+
+    <div id="authContent">
+      <form id="loginForm" class="grid" style="gap:8px">
+        <input id="loginEmail" placeholder="Email" required>
+        <input id="loginPassword" placeholder="Password" type="password" required>
+        <button type="submit" class="btn">Login</button>
+      </form>
+
+      <form id="registerForm" class="grid hidden" style="gap:8px">
+        <input id="regName" placeholder="Full name" required>
+        <input id="regEmail" placeholder="Email" required>
+        <input id="regPassword" placeholder="Password" type="password" required>
+        <button type="submit" class="btn">Register</button>
+      </form>
+
+      <div id="profileView" class="hidden">
+        <div id="profileInfo"></div>
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <button id="editProfileBtn" class="btn outline">Edit</button>
+          <button id="logoutBtn" class="btn">Logout</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Orders modal -->
+  <div id="ordersModal" class="modal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <strong>Order History</strong>
+      <button id="closeOrders" class="btn outline">Close</button>
+    </div>
+    <div id="orderHistoryContent" style="max-height:60vh;overflow:auto"></div>
+  </div>
+
+  <!-- Toasts -->
+  <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+  <footer>© <span id="year"></span> ShopEase • Demo (Local auth only)</footer>
+
+  <script>
+    /*
+      Local Authentication Implementation (no Firebase)
+      - Users stored in localStorage under 'se_users' (array of {id,email,name,passwordHash,createdAt,lastSeen})
+      - Current logged-in user stored under 'se_user' (id)
+      - Orders stored in 'se_orders' (array)
+      - This is a demo/local-only auth system for development/testing.
+      - DO NOT use this for production. Passwords are minimally hashed (not secure).
+    */
+
+    // ---------------------------
+    // Helpers & state
+    // ---------------------------
+    const toastWrap = document.getElementById('toastWrap');
+    const YEAR = document.getElementById('year');
+    YEAR.textContent = new Date().getFullYear();
+
+    function showToast(msg, ms = 3000) {
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = msg;
+      toastWrap.appendChild(el);
+      setTimeout(()=> el.style.opacity = '0.02', ms - 300);
+      setTimeout(()=> el.remove(), ms);
+    }
+
+    function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+    // Simple hash (not secure) to avoid storing raw password; still only for demo.
+    function simpleHash(s) {
+      let h = 2166136261 >>> 0;
+      for (let i=0;i<s.length;i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+      return (h >>> 0).toString(16);
+    }
+
+    function uid(prefix='id') {
+      return prefix + '_' + Math.random().toString(36).slice(2,9);
+    }
+
+    // ---------------------------
+    // Local storage data layers
+    // ---------------------------
+    const LS_USERS = 'se_users';
+    const LS_CURRENT = 'se_user';
+    const LS_ORDERS = 'se_orders';
+    const LS_CART = 'se_cart';
+    const LS_WISH = 'se_wish';
+
+    function readUsers() { try { return JSON.parse(localStorage.getItem(LS_USERS) || '[]'); } catch(e){ return []; } }
+    function writeUsers(v) { localStorage.setItem(LS_USERS, JSON.stringify(v)); }
+
+    function getCurrentUserId() { return localStorage.getItem(LS_CURRENT) || null; }
+    function setCurrentUserId(id) { if (id) localStorage.setItem(LS_CURRENT, id); else localStorage.removeItem(LS_CURRENT); }
+
+    function readOrders() { try { return JSON.parse(localStorage.getItem(LS_ORDERS) || '[]'); } catch(e){ return []; } }
+    function writeOrders(v) { localStorage.setItem(LS_ORDERS, JSON.stringify(v)); }
+
+    // ---------------------------
+    // Auth functions
+    // ---------------------------
+    function findUserByEmail(email) {
+      return readUsers().find(u => u.email.toLowerCase() === email.toLowerCase());
+    }
+
+    function registerUser(name, email, password) {
+      if (!name || !email || !password) throw new Error('All fields required');
+      if (findUserByEmail(email)) throw new Error('Email already registered');
+      const users = readUsers();
+      const newUser = {
+        id: uid('user'),
+        name,
+        email,
+        passwordHash: simpleHash(password),
+        createdAt: new Date().toISOString(),
+        lastSeen: new Date().toISOString()
+      };
+      users.push(newUser);
+      writeUsers(users);
+      setCurrentUserId(newUser.id);
+      return newUser;
+    }
+
+    function loginUser(email, password) {
+      const user = findUserByEmail(email);
+      if (!user) throw new Error('No account for this email');
+      if (user.passwordHash !== simpleHash(password)) throw new Error('Incorrect password');
+      user.lastSeen = new Date().toISOString();
+      // persist update
+      const users = readUsers().map(u => u.id === user.id ? user : u);
+      writeUsers(users);
+      setCurrentUserId(user.id);
+      return user;
+    }
+
+    function logoutUser() {
+      setCurrentUserId(null);
+    }
+
+    function getCurrentUser() {
+      const id = getCurrentUserId();
+      if (!id) return null;
+      return readUsers().find(u => u.id === id) || null;
+    }
+
+    // Remove user (local only): deletes user and related orders
+    function removeUserById(userId) {
+      const users = readUsers().filter(u => u.id !== userId);
+      writeUsers(users);
+      // delete orders
+      const orders = readOrders().filter(o => o.userId !== userId);
+      writeOrders(orders);
+      if (getCurrentUserId() === userId) setCurrentUserId(null);
+    }
+
+    // ---------------------------
+    // Orders (local)
+    // ---------------------------
+    function createOrder(userId, items, total) {
+      const orders = readOrders();
+      const order = {
+        id: uid('order'),
+        userId: userId || null,
+        userEmail: userId ? (readUsers().find(u=>u.id===userId)?.email || '') : '',
+        items,
+        total,
+        status: 'Pending',
+        createdAt: new Date().toISOString()
+      };
+      orders.unshift(order);
+      writeOrders(orders);
+      return order;
+    }
+
+    function getOrdersForUser(userId) {
+      return readOrders().filter(o => o.userId === userId);
+    }
+
+    // ---------------------------
+    // App product data (static)
+    // ---------------------------
+    const PRODUCTS = [
+      { id: 101, name: 'BenQ TH690i Portable Projector', price: 799, image: 'https://images.unsplash.com/photo-1518779578993-ec3579fee39f?q=80&w=1200&auto=format&fit=crop', description: 'Bright 3000-lumen portable projector.', asin: 'B08XYZ1234', features: ['3000 lumens','Full HD','Low input lag'] },
+      { id: 102, name: 'HyperSound Pro Headphones', price: 199, image: 'https://images.unsplash.com/photo-1512496015851-a90fb38ba796?q=80&w=1200&auto=format&fit=crop', description: 'Noise-cancelling over-ear headphones.', asin: 'B07HEADPHONE1', features: ['ANC','30h battery'] },
+      { id: 103, name: 'Insulated Travel Mug — 20oz', price: 29, image: 'https://images.unsplash.com/photo-1528801376556-7c8f3e316583?q=80&w=1200&auto=format&fit=crop', description: 'Keep drinks hot or cold for hours.', asin: 'B09MUG20OX', features: ['Vacuum insulated','Leak-proof'] }
+    ];
+
+    // Affiliate helper
+    const AFF_TAG = 'yourtag-20';
+    function getAffiliateUrl(p) {
+      if (!p) return '#';
+      if (p.amazon_url) return ensureTagAndUtm(p.amazon_url);
+      if (p.asin) return `https://www.amazon.com/dp/${encodeURIComponent(p.asin)}/?tag=${AFF_TAG}&utm_source=affiliate-site`;
+      return '#';
+    }
+    function ensureTagAndUtm(urlStr) {
+      try { const u = new URL(urlStr); if (!u.searchParams.get('tag')) u.searchParams.set('tag', AFF_TAG); if (!u.searchParams.get('utm_source')) u.searchParams.set('utm_source','affiliate-site'); return u.toString(); } catch(e) { return urlStr; }
+    }
+
+    // ---------------------------
+    // Cart & Wishlist (localStorage)
+    // ---------------------------
+    function getCart() { try { return JSON.parse(localStorage.getItem(LS_CART) || '[]'); } catch(e){ return []; } }
+    function setCart(v) { localStorage.setItem(LS_CART, JSON.stringify(v)); updateCartUI(); }
+    function getWish() { try { return JSON.parse(localStorage.getItem(LS_WISH) || '[]'); } catch(e){ return []; } }
+    function setWish(v) { localStorage.setItem(LS_WISH, JSON.stringify(v)); updateWishUI(); }
+
+    const LS_CART = 'se_cart';
+    const LS_WISH = 'se_wish';
+
+    function updateCartUI() {
+      const cart = getCart();
+      document.getElementById('cartCount').textContent = cart.reduce((s,i)=> s + (i.qty||1), 0);
+      const cartList = document.getElementById('cartList');
+      cartList.innerHTML = '';
+      let total = 0;
+      for (const ci of cart) {
+        const p = PRODUCTS.find(x=>x.id === ci.id);
+        if (!p) continue;
+        total += (p.price || 0) * (ci.qty || 1);
+        const el = document.createElement('div'); el.className = 'list-item';
+        el.innerHTML = `<img src="${escapeHtml(p.image)}"><div style="flex:1"><div style="font-weight:700">${escapeHtml(p.name)}</div><div class="muted">$${p.price} x ${ci.qty}</div></div>
+          <div style="display:flex;flex-direction:column;gap:6px"><button class="btn" data-inc="${ci.id}">+</button><button class="btn" data-dec="${ci.id}">-</button></div>`;
+        cartList.appendChild(el);
+      }
+      document.getElementById('cartTotal').textContent = total.toFixed(2);
+    }
+
+    function updateWishUI() {
+      const wish = getWish();
+      document.getElementById('wishCount').textContent = wish.length;
+      const wishList = document.getElementById('wishList'); wishList.innerHTML = '';
+      for (const id of wish) {
+        const p = PRODUCTS.find(x=>x.id === id);
+        if (!p) continue;
+        const el = document.createElement('div'); el.className = 'list-item';
+        el.innerHTML = `<img src="${escapeHtml(p.image)}"><div style="flex:1"><div style="font-weight:700">${escapeHtml(p.name)}</div><div class="muted">$${p.price}</div></div>
+          <div style="display:flex;flex-direction:column;gap:6px"><a class="btn" href="${getAffiliateUrl(p)}" target="_blank" rel="noopener noreferrer">Buy</a><button class="btn outline" data-remove-wish="${p.id}">Remove</button></div>`;
+        wishList.appendChild(el);
+      }
+    }
+
+    // ---------------------------
+    // UI rendering: products & featured
+    // ---------------------------
+    function renderProducts(list) {
+      const grid = document.getElementById('productGrid');
+      grid.innerHTML = '';
+      if (!list.length) { grid.innerHTML = '<div class="muted">No products found</div>'; return; }
+      for (const p of list) {
+        const card = document.createElement('div'); card.className = 'card product';
+        card.innerHTML = `
+          <div class="thumb"><img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}"></div>
+          <h3>${escapeHtml(p.name)}</h3>
+          <div class="muted">${escapeHtml(p.description || '')}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+            <div class="price">$${(p.price||0).toFixed(2)}</div>
+            <div style="display:flex;gap:8px">
+              <button class="outline-btn" data-view="${p.id}">View</button>
+              <button class="btn" data-buy="${p.id}">Buy</button>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      }
+    }
+
+    function renderFeatured() {
+      const featuredEl = document.getElementById('featured');
+      featuredEl.innerHTML = '';
+      const picks = PRODUCTS.slice(0,3);
+      for (const p of picks) {
+        const el = document.createElement('div'); el.className = 'card';
+        el.innerHTML = `<div class="thumb"><img src="${escapeHtml(p.image)}" alt="${escapeHtml(p.name)}"></div><h4 style="margin:8px 0">${escapeHtml(p.name)}</h4>
+          <div style="margin-top:8px;display:flex;gap:8px"><button class="btn" data-buy="${p.id}">Buy</button><button class="outline-btn" data-view="${p.id}">View</button></div>`;
+        featuredEl.appendChild(el);
+      }
+    }
+
+    // ---------------------------
+    // Filtering & search
+    // ---------------------------
+    function applyFilters() {
+      let list = PRODUCTS.slice();
+      const q = (document.getElementById('search').value || '').trim().toLowerCase();
+      const fname = (document.getElementById('filterName').value || '').trim().toLowerCase();
+      if (q) list = list.filter(p => (p.name + ' ' + (p.description||'')).toLowerCase().includes(q));
+      if (fname) list = list.filter(p => p.name.toLowerCase().includes(fname));
+      const sortVal = document.getElementById('sortSelect').value;
+      if (sortVal === 'name-asc') list.sort((a,b)=> (a.name||'').localeCompare(b.name||''));
+      renderProducts(list);
+    }
+
+    document.getElementById('search').addEventListener('input', applyFilters);
+    document.getElementById('filterName').addEventListener('input', applyFilters);
+    document.getElementById('sortSelect').addEventListener('change', applyFilters);
+    document.getElementById('clearFilters').addEventListener('click', ()=>{ document.getElementById('search').value=''; document.getElementById('filterName').value=''; document.getElementById('sortSelect').value='featured'; applyFilters(); });
+
+    // ---------------------------
+    // Product modal logic
+    // ---------------------------
+    let currentModalProduct = null;
+    function openProductModalById(id) {
+      const p = PRODUCTS.find(x=>x.id === id);
+      if (!p) { showToast('Product not found'); return; }
+      currentModalProduct = p;
+      document.getElementById('modalTitle').textContent = p.name;
+      document.getElementById('modalImage').src = p.image;
+      document.getElementById('modalDesc').textContent = p.description || '';
+      document.getElementById('modalPrice').textContent = '$' + (p.price||0).toFixed(2);
+      document.getElementById('modalBuy').href = getAffiliateUrl(p);
+      document.getElementById('modalAddCart').onclick = ()=> { addToCart(p.id,1); showToast('Added to cart'); };
+      document.getElementById('modalSave').onclick = ()=> { toggleWish(p.id); };
+      const featuresEl = document.getElementById('modalFeatures'); featuresEl.innerHTML=''; (p.features||[]).forEach(f=>{ const li=document.createElement('li'); li.textContent=f; featuresEl.appendChild(li); });
+      openModal(document.getElementById('productModal'));
+    }
+
+    document.getElementById('modalClose').addEventListener('click', ()=> closeModal(document.getElementById('productModal')));
+
+    function openModal(el) { el.classList.add('open'); el.setAttribute('aria-hidden','false'); document.body.style.overflow='hidden'; }
+    function closeModal(el) { el.classList.remove('open'); el.setAttribute('aria-hidden','true'); document.body.style.overflow=''; }
+
+    // ---------------------------
+    // Cart & wishlist actions
+    // ---------------------------
+    function addToCart(id, qty=1) {
+      const cart = getCart();
+      const item = cart.find(c=>c.id===id);
+      if (item) item.qty = (item.qty||1) + qty; else cart.push({ id, qty });
+      setCart(cart);
+    }
+    function toggleWish(id) {
+      const w = getWish();
+      if (w.includes(id)) { setWish(w.filter(x=>x!==id)); showToast('Removed from wishlist'); } else { w.push(id); setWish(w); showToast('Saved to wishlist'); }
+    }
+
+    // Drawer toggles
+    document.getElementById('btnCart').addEventListener('click', ()=> { document.getElementById('cartDrawer').classList.toggle('open'); updateCartUI(); });
+    document.getElementById('btnWishlist').addEventListener('click', ()=> { document.getElementById('wishDrawer').classList.toggle('open'); updateWishUI(); });
+    document.getElementById('closeCart').addEventListener('click', ()=> document.getElementById('cartDrawer').classList.remove('open'));
+    document.getElementById('closeWish').addEventListener('click', ()=> document.getElementById('wishDrawer').classList.remove('open'));
+
+    // Delegated click handling for dynamic product buttons (view/buy)
+    document.body.addEventListener('click', (e) => {
+      const view = e.target.closest('[data-view]')?.getAttribute('data-view');
+      const buy = e.target.closest('[data-buy]')?.getAttribute('data-buy');
+      if (view) { openProductModalById(Number(view)); return; }
+      if (buy) {
+        const p = PRODUCTS.find(x=>x.id === Number(buy));
+        if (p) {
+          // log click locally
+          const clicks = JSON.parse(localStorage.getItem('se_clicks') || '{}');
+          clicks[p.id] = (clicks[p.id] || 0) + 1;
+          localStorage.setItem('se_clicks', JSON.stringify(clicks));
+          window.open(getAffiliateUrl(p), '_blank', 'noopener,noreferrer');
+        }
+      }
+    });
+
+    // Cart drawer controls (increment/decrement)
+    document.getElementById('cartList').addEventListener('click', (e) => {
+      const inc = e.target.closest('[data-inc]')?.getAttribute('data-inc');
+      const dec = e.target.closest('[data-dec]')?.getAttribute('data-dec');
+      if (inc) {
+        const id = Number(inc);
+        const cart = getCart();
+        const item = cart.find(c=>c.id===id);
+        if (item) item.qty = (item.qty||1) + 1;
+        setCart(cart);
+      }
+      if (dec) {
+        const id = Number(dec);
+        let cart = getCart();
+        const idx = cart.findIndex(c=>c.id===id);
+        if (idx >= 0) {
+          cart[idx].qty = (cart[idx].qty||1) - 1;
+          if (cart[idx].qty <= 0) cart.splice(idx,1);
+          setCart(cart);
+        }
+      }
+    });
+
+    // Wishlist drawer controls
+    document.getElementById('wishList').addEventListener('click', (e) => {
+      const remove = e.target.closest('[data-remove-wish]')?.getAttribute('data-remove-wish');
+      if (remove) {
+        setWish(getWish().filter(x=>x !== Number(remove)));
+      }
+    });
+
+    // ---------------------------
+    // Simulated checkout (local orders)
+    // ---------------------------
+    document.getElementById('checkoutBtn').addEventListener('click', () => {
+      const user = getCurrentUser();
+      if (!user) { openModal(document.getElementById('authModal')); showLoginForm(); showToast('Login to place an order'); return; }
+      const cart = getCart();
+      if (!cart.length) { showToast('Cart is empty'); return; }
+      const items = cart.map(ci => {
+        const p = PRODUCTS.find(x=>x.id===ci.id);
+        return { id: ci.id, name: p?.name || 'Unknown', price: p?.price || 0, qty: ci.qty || 1 };
+      });
+      const total = items.reduce((s,it)=> s + (it.price * it.qty), 0);
+      createOrder(user.id, items, total);
+      setCart([]);
+      document.getElementById('cartDrawer').classList.remove('open');
+      showToast('Order placed (local demo). View orders in your profile.');
+    });
+
+    // ---------------------------
+    // Auth UI: local registration/login/logout
+    // ---------------------------
+    const loginForm = document.getElementById('loginForm');
+    const registerForm = document.getElementById('registerForm');
+    const authModal = document.getElementById('authModal');
+    const btnAuth = document.getElementById('btnAuth');
+    const authTitle = document.getElementById('authTitle');
+    const profileView = document.getElementById('profileView');
+    const profileInfo = document.getElementById('profileInfo');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const showLoginBtn = document.getElementById('showLogin');
+    const showRegisterBtn = document.getElementById('showRegister');
+
+    function showLoginForm() { loginForm.classList.remove('hidden'); registerForm.classList.add('hidden'); profileView.classList.add('hidden'); authTitle.textContent = 'Login'; }
+    function showRegisterForm() { loginForm.classList.add('hidden'); registerForm.classList.remove('hidden'); profileView.classList.add('hidden'); authTitle.textContent = 'Register'; }
+    function showProfile() {
+      const user = getCurrentUser();
+      if (!user) return;
+      profileView.classList.remove('hidden');
+      loginForm.classList.add('hidden');
+      registerForm.classList.add('hidden');
+      authTitle.textContent = 'Profile';
+      profileInfo.innerHTML = `<div><strong>${escapeHtml(user.name)}</strong></div><div class="muted">${escapeHtml(user.email)}</div><div class="muted">Joined: ${new Date(user.createdAt).toLocaleString()}</div>`;
+    }
+
+    document.getElementById('btnAuth').addEventListener('click', ()=> {
+      const user = getCurrentUser();
+      if (!user) { openModal(authModal); showLoginForm(); } else { openModal(document.getElementById('ordersModal')); loadUserOrders(); }
+    });
+    document.getElementById('authClose').addEventListener('click', ()=> closeModal(authModal));
+    showLoginBtn.addEventListener('click', showLoginForm);
+    showRegisterBtn.addEventListener('click', showRegisterForm);
+
+    // Register submit
+    registerForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('regName').value.trim();
+      const email = document.getElementById('regEmail').value.trim();
+      const pass = document.getElementById('regPassword').value;
+      try {
+        const user = registerUser(name, email, pass);
+        showToast('Registered & signed in');
+        closeModal(authModal);
+        refreshAuthUI();
+      } catch (err) {
+        showToast(err.message || 'Register failed');
+      }
+    });
+
+    // Login submit
+    loginForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value.trim();
+      const pass = document.getElementById('loginPassword').value;
+      try {
+        const user = loginUser(email, pass);
+        showToast('Signed in');
+        closeModal(authModal);
+        refreshAuthUI();
+      } catch (err) {
+        showToast(err.message || 'Login failed');
+      }
+    });
+
+    // Logout
+    logoutBtn.addEventListener('click', () => {
+      logoutUser();
+      showToast('Signed out');
+      closeModal(authModal);
+      refreshAuthUI();
+    });
+
+    function refreshAuthUI() {
+      const user = getCurrentUser();
+      if (user) {
+        document.getElementById('btnAuth').textContent = user.name || user.email;
+      } else {
+        document.getElementById('btnAuth').textContent = 'Login';
+      }
+    }
+
+    // ---------------------------
+    // Orders modal: show orders for current user
+    // ---------------------------
+    function loadUserOrders() {
+      const user = getCurrentUser();
+      const cont = document.getElementById('orderHistoryContent');
+      cont.innerHTML = '';
+      if (!user) { cont.innerHTML = '<div class="muted">Login to view orders</div>'; return; }
+      const orders = getOrdersForUser(user.id);
+      if (!orders.length) cont.innerHTML = '<div class="muted">No orders yet</div>';
+      for (const o of orders) {
+        const card = document.createElement('div'); card.className = 'card'; card.style.marginBottom = '8px';
+        card.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>Order ${o.id}</strong><div class="muted">${new Date(o.createdAt).toLocaleString()}</div></div><div><strong>${o.status}</strong></div></div>
+          <div style="margin-top:8px">${o.items.map(it=>escapeHtml(it.name) + ' ×' + it.qty).join('<br>')}</div>
+          <div style="margin-top:8px;font-weight:800">Total: $${o.total.toFixed(2)}</div>`;
+        cont.appendChild(card);
+      }
+    }
+    document.getElementById('closeOrders').addEventListener('click', ()=> closeModal(document.getElementById('ordersModal')));
+
+    // ---------------------------
+    // Initialization
+    // ---------------------------
+    function init() {
+      renderFeatured();
+      renderProducts(PRODUCTS);
+      updateCartUI();
+      updateWishUI();
+      refreshAuthUI();
+      // ensure demo users exist (optional)
+      if (!readUsers().length) {
+        const demoUser = { id: uid('user'), name: 'Demo User', email: 'demo@example.com', passwordHash: simpleHash('password'), createdAt: new Date().toISOString(), lastSeen: new Date().toISOString() };
+        writeUsers([demoUser]);
+      }
+      // set click handlers for About/Shop
+      document.getElementById('btnShop').addEventListener('click', ()=> window.scrollTo({ top: document.getElementById('productGrid').offsetTop - 80, behavior:'smooth' }));
+      document.getElementById('btnAbout').addEventListener('click', ()=> alert('ShopEase demo — local auth. Not for production.'));
+    }
+
+    init();
+
+    // ---------------------------
+    // Expose debug helpers (optional)
+    // ---------------------------
+    window.SeApp = {
+      getUsers: readUsers,
+      getCurrentUser,
+      getOrders: readOrders,
+      registerUser,
+      loginUser,
+      logoutUser,
+      removeUserById
+    };
+
+    // ---------------------------
+    // Accessibility: allow escape to close modals
+    // ---------------------------
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.modal.open').forEach(m => closeModal(m));
+        document.querySelectorAll('.drawer.open').forEach(d => d.classList.remove('open'));
+      }
+    });
+  </script>
+</body>
+</html>

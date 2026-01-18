@@ -1,0 +1,1086 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Admin Panel — ShopEase (Extended)</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    /* ===== Basic Design System (dark) ===== */
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --muted:#94a3b8;
+      --accent:#06b6d4;
+      --accent2:#7c3aed;
+      --danger:#ef4444;
+      --success:#10b981;
+      --radius:10px;
+      --glass: rgba(255,255,255,0.03);
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      color-scheme: dark;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg),#071024);color:#e6eef8}
+    a{color:inherit}
+    .app{display:flex;min-height:100vh}
+    aside.sidebar{
+      width:280px;padding:20px;background:linear-gradient(180deg,var(--card),#071226);
+      border-right:1px solid rgba(255,255,255,0.03);
+      display:flex;flex-direction:column;gap:14px;
+    }
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:44px;height:44px;border-radius:9px;background:linear-gradient(90deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-weight:800}
+    .nav{margin-top:6px;display:flex;flex-direction:column;gap:6px}
+    .nav button{background:transparent;border:0;color:var(--muted);text-align:left;padding:10px;border-radius:8px;cursor:pointer}
+    .nav button.active{background:linear-gradient(90deg,rgba(255,255,255,0.02),rgba(255,255,255,0.01));color:white;font-weight:700}
+    .sidebar-footer{margin-top:auto;font-size:13px;color:var(--muted)}
+    main{flex:1;padding:20px;overflow:auto}
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+    .topbar h1{margin:0;font-size:18px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:16px;border-radius:12px;box-shadow:0 6px 20px rgba(2,6,23,0.6)}
+    label{display:block;color:var(--muted);font-size:13px;margin-bottom:6px}
+    input,textarea,select{width:100%;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.03);background:transparent;color:inherit}
+    textarea{min-height:120px;resize:vertical}
+    .grid{display:grid;gap:12px}
+    .grid.cols-2{grid-template-columns:1fr 1fr}
+    .btn{display:inline-flex;gap:10px;align-items:center;padding:10px 12px;border-radius:8px;border:0;cursor:pointer;font-weight:700}
+    .btn.primary{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#041223}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+    .table{width:100%;border-collapse:collapse;margin-top:10px}
+    .table th, .table td{padding:10px;border-bottom:1px solid rgba(255,255,255,0.02);text-align:left;font-size:14px;vertical-align:middle}
+    .small{font-size:13px;color:var(--muted)}
+    .status{padding:6px 8px;border-radius:8px;font-weight:700;font-size:13px}
+    .status.pending{background:rgba(255,215,0,0.08);color:#ffd166}
+    .status.processing{background:rgba(59,130,246,0.08);color:#60a5fa}
+    .status.shipped{background:rgba(16,185,129,0.08);color:#34d399}
+    .status.cancel{background:rgba(239,68,68,0.06);color:var(--danger)}
+    @media (max-width:1000px){aside.sidebar{display:none}.app{flex-direction:column}}
+    .toast-wrap{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:2000}
+    .toast{background:#071826;color:white;padding:10px 12px;border-radius:8px;box-shadow:0 8px 30px rgba(2,6,23,0.7)}
+    .fade-in{animation:fadeIn .18s ease both}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+    .tiny-btn{padding:6px 8px;border-radius:8px;border:0;font-weight:700;cursor:pointer}
+    .tiny-copy{background:#0b1220;color:#bde7ff;border:1px solid rgba(255,255,255,0.02)}
+    .tiny-open{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#041223}
+    .muted-block{color:var(--muted);font-size:13px}
+    /* modal */
+    .modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.98);opacity:0;visibility:hidden;background:white;border-radius:10px;padding:16px;box-shadow:0 30px 60px rgba(5,20,50,0.18);width:92%;max-width:900px;transition:all .18s ease;z-index:1400;color:#0b1220}
+    .modal.open{transform:translate(-50%,-50%) scale(1);opacity:1;visibility:visible}
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="Admin panel">
+    <!-- Sidebar -->
+    <aside class="sidebar" aria-label="Sidebar">
+      <div class="brand">
+        <div class="logo">AD</div>
+        <div>
+          <div style="font-weight:800">ShopEase Admin</div>
+          <div class="small">Real-time management</div>
+        </div>
+      </div>
+
+      <nav class="nav" role="navigation" aria-label="Main navigation">
+        <button id="navDashboard" class="active" data-section="dashboard">Dashboard</button>
+        <button id="navProducts" data-section="products">Products</button>
+        <button id="navCategories" data-section="categories">Categories</button>
+        <button id="navUsers" data-section="users">Users</button>
+        <button id="navOrders" data-section="orders">Orders</button>
+        <button id="navMessages" data-section="messages">Messages</button>
+        <button id="navSettings" data-section="settings">Settings</button>
+        <button id="navLogout" data-section="logout">Logout</button>
+      </nav>
+
+      <div class="sidebar-footer small">
+        <div>Connected: <span id="adminEmail" class="small">not signed</span></div>
+        <div style="margin-top:8px">Firestore • Auth</div>
+      </div>
+    </aside>
+
+    <main>
+      <!-- Topbar -->
+      <div class="topbar">
+        <h1 id="pageTitle">Dashboard</h1>
+        <div style="display:flex;gap:8px;align-items:center">
+          <div id="statusIndicator" class="small">Offline</div>
+          <button id="btnSignIn" class="btn ghost">Admin Sign In</button>
+        </div>
+      </div>
+
+      <!-- Content -->
+      <section id="contentArea" class="fade-in">
+        <!-- Dashboard (Summary + Total Clicks + Top clicked products) -->
+        <div id="section_dashboard" class="card section" role="region" aria-labelledby="dashTitle">
+          <h2 id="dashTitle">Overview</h2>
+          <div style="display:flex;gap:12px;margin-top:12px;flex-wrap:wrap">
+            <div class="card" style="flex:1;min-width:180px">
+              <div class="small">Products</div><div style="font-weight:800;font-size:22px" id="statProducts">0</div>
+            </div>
+            <div class="card" style="flex:1;min-width:180px">
+              <div class="small">Users</div><div style="font-weight:800;font-size:22px" id="statUsers">0</div>
+            </div>
+            <div class="card" style="flex:1;min-width:180px">
+              <div class="small">Orders</div><div style="font-weight:800;font-size:22px" id="statOrders">0</div>
+            </div>
+            <div class="card" style="flex:1;min-width:180px">
+              <div class="small">Total Clicks</div><div style="font-weight:800;font-size:22px" id="statClicks">0</div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:12px;margin-top:14px;flex-wrap:wrap">
+            <div style="flex:1;min-width:320px" class="card">
+              <div style="font-weight:800">Top Clicked Products</div>
+              <div id="topClickedList" style="margin-top:10px"></div>
+            </div>
+
+            <div style="flex:1;min-width:320px" class="card">
+              <div style="font-weight:800">Quick Actions</div>
+              <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+                <button id="exportUsersCsv" class="btn ghost">Export Users CSV</button>
+                <button id="recountClicks" class="btn ghost">Recount Clicks</button>
+                <button id="cleanupOrphanOrders" class="btn ghost">Cleanup Orphan Orders</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Products management (no price/stock) -->
+        <div id="section_products" class="card section hidden" role="region" aria-labelledby="prodTitle" style="margin-top:14px">
+          <h2 id="prodTitle">Products</h2>
+
+          <!-- Product form now includes category, asin and affiliate url -->
+          <form id="productForm" class="card" style="margin-top:10px">
+            <input type="hidden" id="prodId">
+
+            <div class="grid cols-2">
+              <div>
+                <label for="prodName">Name</label>
+                <input id="prodName" required placeholder="Product name">
+              </div>
+              <div>
+                <label for="prodImage">Image URL</label>
+                <input id="prodImage" required placeholder="https://...">
+              </div>
+
+              <div>
+                <label for="prodCategory">Category</label>
+                <select id="prodCategory"></select>
+              </div>
+
+              <div>
+                <label for="prodASIN">ASIN (optional)</label>
+                <input id="prodASIN" placeholder="e.g. B08XYZ1234 (used to build affiliate link)">
+              </div>
+
+              <div>
+                <label for="prodAffiliate">Affiliate URL (optional)</label>
+                <input id="prodAffiliate" placeholder="Full affiliate URL (overrides ASIN)">
+              </div>
+
+              <div>
+                <label for="prodClicks">Clicks (manual adjust)</label>
+                <input id="prodClicks" type="number" min="0" placeholder="0">
+              </div>
+            </div>
+
+            <div style="margin-top:8px">
+              <label for="prodDesc">Description</label>
+              <textarea id="prodDesc" placeholder="Detailed description"></textarea>
+            </div>
+
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <button type="submit" class="btn primary" id="saveProdBtn">Add / Update Product</button>
+              <button type="button" class="btn ghost" id="resetProdBtn">Reset</button>
+            </div>
+          </form>
+
+          <!-- Products list -->
+          <div style="margin-top:12px;overflow:auto">
+            <table class="table" aria-describedby="prodTitle">
+              <thead>
+                <tr><th>Name</th><th>Category</th><th>Affiliate</th><th>Clicks</th><th>Image</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="productsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Categories management -->
+        <div id="section_categories" class="card section hidden" role="region" aria-labelledby="catTitle" style="margin-top:14px">
+          <h2 id="catTitle">Categories</h2>
+          <form id="categoryForm" class="card" style="margin-top:10px">
+            <div class="grid cols-2">
+              <div>
+                <label for="catName">Category Name</label>
+                <input id="catName" placeholder="e.g. Projectors" required>
+              </div>
+              <div>
+                <label for="catSlug">Slug (id)</label>
+                <input id="catSlug" placeholder="e.g. projectors (will be used as id)" required>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <button type="submit" class="btn primary">Add Category</button>
+              <button type="button" class="btn ghost" id="refreshCategories">Refresh</button>
+            </div>
+          </form>
+
+          <div style="margin-top:12px;overflow:auto" class="card">
+            <div style="font-weight:800">Existing categories</div>
+            <div id="categoriesList" style="margin-top:8px"></div>
+          </div>
+        </div>
+
+        <!-- Users management -->
+        <div id="section_users" class="card section hidden" role="region" aria-labelledby="usersTitle" style="margin-top:14px">
+          <h2 id="usersTitle">Users</h2>
+          <div style="margin-top:10px;overflow:auto">
+            <table class="table" aria-describedby="usersTitle">
+              <thead><tr><th>Name</th><th>Email</th><th>Created</th><th>Last Seen</th><th>Orders</th><th>Actions</th></tr></thead>
+              <tbody id="usersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Orders -->
+        <div id="section_orders" class="card section hidden" role="region" aria-labelledby="ordersTitle" style="margin-top:14px">
+          <h2 id="ordersTitle">Orders</h2>
+          <div style="margin-top:10px;overflow:auto">
+            <table class="table" aria-describedby="ordersTitle">
+              <thead><tr><th>Order ID</th><th>User</th><th>Items</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="ordersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Messages -->
+        <div id="section_messages" class="card section hidden" role="region" aria-labelledby="msgTitle" style="margin-top:14px">
+          <h2 id="msgTitle">Contact Messages</h2>
+          <div style="margin-top:10px;overflow:auto">
+            <table class="table" aria-describedby="msgTitle">
+              <thead><tr><th>From</th><th>Email</th><th>Message</th><th>Received</th><th>Actions</th></tr></thead>
+              <tbody id="messagesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Settings -->
+        <div id="section_settings" class="card section hidden" role="region" aria-labelledby="setTitle" style="margin-top:14px">
+          <h2 id="setTitle">Settings</h2>
+          <div style="margin-top:8px" class="card">
+            <div class="small">Admin Sign-in</div>
+            <div style="margin-top:8px" class="grid cols-2">
+              <div>
+                <label for="adminEmailInput">Admin Email</label>
+                <input id="adminEmailInput" placeholder="admin@example.com">
+              </div>
+              <div>
+                <label for="adminPassInput">Admin Password</label>
+                <input id="adminPassInput" type="password" placeholder="password">
+              </div>
+            </div>
+
+            <div style="margin-top:12px">
+              <button id="adminSignInBtn" class="btn primary">Sign in as Admin (Firebase Auth)</button>
+              <button id="adminSignOutBtn" class="btn ghost">Sign out</button>
+            </div>
+
+            <hr style="margin:12px 0;border:none;border-top:1px solid rgba(255,255,255,0.02)">
+
+            <div class="small">Affiliate Tag (used to build link from ASIN)</div>
+            <div style="display:flex;gap:8px;margin-top:8px">
+              <input id="adminAffiliateTag" placeholder="yourtag-20" style="flex:1">
+              <button id="saveAffiliateTag" class="btn ghost">Save Tag</button>
+            </div>
+
+            <div style="margin-top:12px" class="muted-block">
+              Note: Client-side cannot delete Authentication accounts for other users. "Remove user" deletes the user document and related Firestore data. To fully delete an Auth user, run a secure Cloud Function / Admin SDK with proper authorization.
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: View user orders -->
+  <div id="userOrdersModal" class="modal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <strong id="userOrdersTitle">User Orders</strong>
+      <button id="closeUserOrders" class="btn ghost">Close</button>
+    </div>
+    <div id="userOrdersContent" style="max-height:60vh;overflow:auto"></div>
+  </div>
+
+  <!-- Toasts -->
+  <div class="toast-wrap" id="toastWrap" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Firebase + App Logic -->
+  <script type="module">
+    /************************************************************************
+     * Admin Single HTML file (extended)
+     * - New features:
+     *   - Categories CRUD
+     *   - Users dashboard (view users, view user's orders, remove user Firestore data)
+     *   - Total clicks (based on 'clicks' field in products and optional 'clicks' collection)
+     *   - Product clicks manual adjust & record click button
+     *
+     * IMPORTANT: Paste your Firebase config object below into firebaseConfig.
+     ************************************************************************/
+
+    // Firebase modular SDK imports
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/9.22.1/firebase-app.js';
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from 'https://www.gstatic.com/firebasejs/9.22.1/firebase-auth.js';
+    import {
+      getFirestore,
+      collection,
+      addDoc,
+      setDoc,
+      doc,
+      deleteDoc,
+      onSnapshot,
+      updateDoc,
+      query,
+      orderBy,
+      serverTimestamp,
+      getDocs,
+      where,
+      writeBatch,
+      getDoc
+    } from 'https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore.js';
+
+    // TODO: Replace with your Firebase config
+    const firebaseConfig = {
+      apiKey: "REPLACE_ME",
+      authDomain: "REPLACE_ME",
+      projectId: "REPLACE_ME",
+      // ...
+    };
+
+    // Initialize Firebase
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    /************************************************************************
+     * UI references and state
+     ************************************************************************/
+    const UI = {
+      navButtons: document.querySelectorAll('.nav button'),
+      sections: document.querySelectorAll('.section'),
+      pageTitle: document.getElementById('pageTitle'),
+      adminEmailLabel: document.getElementById('adminEmail'),
+      statusIndicator: document.getElementById('statusIndicator'),
+      toastWrap: document.getElementById('toastWrap')
+    };
+
+    // DOM refs
+    const productForm = document.getElementById('productForm');
+    const prodId = document.getElementById('prodId');
+    const prodName = document.getElementById('prodName');
+    const prodImage = document.getElementById('prodImage');
+    const prodCategory = document.getElementById('prodCategory');
+    const prodASIN = document.getElementById('prodASIN');
+    const prodAffiliate = document.getElementById('prodAffiliate');
+    const prodClicks = document.getElementById('prodClicks');
+    const prodDesc = document.getElementById('prodDesc');
+    const productsTableBody = document.getElementById('productsTableBody');
+    const resetProdBtn = document.getElementById('resetProdBtn');
+
+    const categoryForm = document.getElementById('categoryForm');
+    const catName = document.getElementById('catName');
+    const catSlug = document.getElementById('catSlug');
+    const categoriesList = document.getElementById('categoriesList');
+    const refreshCategories = document.getElementById('refreshCategories');
+
+    const usersTableBody = document.getElementById('usersTableBody');
+    const userOrdersModal = document.getElementById('userOrdersModal');
+    const userOrdersContent = document.getElementById('userOrdersContent');
+    const userOrdersTitle = document.getElementById('userOrdersTitle');
+    const closeUserOrders = document.getElementById('closeUserOrders');
+
+    const ordersTableBody = document.getElementById('ordersTableBody');
+    const messagesTableBody = document.getElementById('messagesTableBody');
+
+    const affiliateTagInput = document.getElementById('adminAffiliateTag');
+    const saveAffiliateTagBtn = document.getElementById('saveAffiliateTag');
+
+    // dashboard refs
+    const statProducts = document.getElementById('statProducts');
+    const statUsers = document.getElementById('statUsers');
+    const statOrders = document.getElementById('statOrders');
+    const statClicks = document.getElementById('statClicks');
+    const topClickedList = document.getElementById('topClickedList');
+    const exportUsersCsv = document.getElementById('exportUsersCsv');
+    const recountClicksBtn = document.getElementById('recountClicks');
+    const cleanupOrphanOrdersBtn = document.getElementById('cleanupOrphanOrders');
+
+    // state
+    let currentUser = null;
+    let unsubscribeProducts = null;
+    let unsubscribeOrders = null;
+    let unsubscribeMessages = null;
+    let unsubscribeUsers = null;
+    let unsubscribeCategories = null;
+
+    /************************************************************************
+     * Helper: toast
+     ************************************************************************/
+    function showToast(message, time = 3800) {
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = message;
+      UI.toastWrap.appendChild(el);
+      setTimeout(()=> el.style.opacity = '0.02', time - 500);
+      setTimeout(()=> el.remove(), time);
+    }
+
+    /************************************************************************
+     * Navigation handling
+     ************************************************************************/
+    UI.navButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        UI.navButtons.forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        UI.pageTitle.textContent = btn.textContent;
+        document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
+        const secEl = document.getElementById('section_' + btn.dataset.section);
+        if (secEl) secEl.classList.remove('hidden');
+      });
+    });
+
+    document.getElementById('btnSignIn').addEventListener('click', ()=> {
+      document.querySelector('#navSettings').click();
+      showToast('Open Settings to sign in as Admin');
+    });
+
+    /************************************************************************
+     * Affiliate tag load/save
+     ************************************************************************/
+    const AFF_TAG_KEY = 'admin_affiliate_tag';
+    const DEFAULT_AFF_TAG = 'yourtag-20';
+    function loadAffiliateTag(){
+      affiliateTagInput.value = localStorage.getItem(AFF_TAG_KEY) || DEFAULT_AFF_TAG;
+    }
+    saveAffiliateTagBtn.addEventListener('click', ()=>{
+      const t = (affiliateTagInput.value || '').trim();
+      if (!t) { showToast('Enter affiliate tag'); return; }
+      localStorage.setItem(AFF_TAG_KEY, t);
+      showToast('Affiliate tag saved');
+    });
+
+    function buildAffiliateUrlFromAsin(asin){
+      const tag = localStorage.getItem(AFF_TAG_KEY) || DEFAULT_AFF_TAG;
+      if (!asin) return '';
+      const base = `https://www.amazon.com/dp/${encodeURIComponent(asin)}/`;
+      const params = new URLSearchParams({ tag });
+      params.set('utm_source', 'affiliate-admin');
+      params.set('utm_medium', 'affiliate');
+      return base + '?' + params.toString();
+    }
+    function ensureTagAndUtm(urlString){
+      try {
+        const url = new URL(urlString);
+        if (!url.searchParams.get('tag')) url.searchParams.set('tag', localStorage.getItem(AFF_TAG_KEY) || DEFAULT_AFF_TAG);
+        if (!url.searchParams.get('utm_source')) url.searchParams.set('utm_source', 'affiliate-admin');
+        return url.toString();
+      } catch (e) {
+        return urlString;
+      }
+    }
+
+    /************************************************************************
+     * PRODUCTS: create/update/delete + clicks
+     *
+     * Documents schema:
+     *  products/{id}:
+     *    { name, image, description, asin?, amazon_url?, categoryId?, clicks: number, createdAt, updatedAt }
+     ************************************************************************/
+    function resetProductForm(){
+      prodId.value = '';
+      prodName.value = '';
+      prodImage.value = '';
+      prodCategory.value = '';
+      prodASIN.value = '';
+      prodAffiliate.value = '';
+      prodClicks.value = '';
+      prodDesc.value = '';
+      document.getElementById('saveProdBtn').textContent = 'Add / Update Product';
+    }
+    resetProdBtn.addEventListener('click', resetProductForm);
+
+    // submit product: create or update
+    productForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = prodName.value.trim();
+      const image = prodImage.value.trim();
+      const categoryId = prodCategory.value || null;
+      const asin = (prodASIN.value || '').trim() || null;
+      const amazon_url_raw = (prodAffiliate.value || '').trim() || null;
+      const clicksNum = parseInt(prodClicks.value) || 0;
+      const description = prodDesc.value.trim();
+
+      if (!name || !image) { showToast('Name and Image required'); return; }
+
+      const amazon_url = amazon_url_raw ? ensureTagAndUtm(amazon_url_raw) : (asin ? buildAffiliateUrlFromAsin(asin) : null);
+
+      const payload = {
+        name,
+        image,
+        description,
+        asin: asin || null,
+        amazon_url: amazon_url || null,
+        categoryId: categoryId || null,
+        clicks: clicksNum || 0,
+        updatedAt: serverTimestamp()
+      };
+
+      try {
+        if (prodId.value) {
+          await updateDoc(doc(db,'products', prodId.value), payload);
+          showToast('Product updated');
+        } else {
+          await addDoc(collection(db,'products'), { ...payload, createdAt: serverTimestamp() });
+          showToast('Product added');
+        }
+        resetProductForm();
+      } catch (err) {
+        console.error(err);
+        showToast('Failed to save product: ' + (err.message || err));
+      }
+    });
+
+    // render product row (includes category and clicks and affiliate actions)
+    async function renderProductRow(docSnap){
+      const id = docSnap.id;
+      const data = docSnap.data();
+      // resolve category name
+      const catName = data.categoryId ? (await getCategoryName(data.categoryId)) : '';
+      const affiliateDisplay = data.amazon_url ? data.amazon_url : (data.asin ? buildAffiliateUrlFromAsin(data.asin) : '');
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${escapeHtml(data.name || '')}</td>
+        <td>${escapeHtml(catName || '')}</td>
+        <td style="max-width:260px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">${escapeHtml(affiliateDisplay || '')}</td>
+        <td style="width:100px;text-align:center">${(data.clicks||0)}</td>
+        <td><img src="${escapeHtml(data.image || '')}" alt="${escapeHtml(data.name || '')}" style="height:48px;border-radius:6px"></td>
+        <td>
+          <button class="btn ghost" data-edit="${id}">Edit</button>
+          <button class="btn" data-delete="${id}" style="background:var(--danger)">Delete</button>
+          <button class="tiny-btn tiny-open" data-open-aff="${id}">Open</button>
+          <button class="tiny-btn" data-copy-aff="${id}">Copy</button>
+          <button class="tiny-btn" data-record-click="${id}">+Click</button>
+        </td>
+      `;
+
+      tr.querySelector('[data-edit]').addEventListener('click', async () => {
+        prodId.value = id;
+        prodName.value = data.name || '';
+        prodImage.value = data.image || '';
+        prodCategory.value = data.categoryId || '';
+        prodASIN.value = data.asin || '';
+        prodAffiliate.value = data.amazon_url || '';
+        prodClicks.value = data.clicks || 0;
+        prodDesc.value = data.description || '';
+        document.getElementById('saveProdBtn').textContent = 'Update Product';
+        productForm.scrollIntoView({behavior:'smooth'});
+      });
+
+      tr.querySelector('[data-delete]').addEventListener('click', async () => {
+        if (!confirm('Delete this product? This removes the product document.')) return;
+        try {
+          await deleteDoc(doc(db,'products', id));
+          showToast('Product deleted');
+        } catch (err) {
+          console.error(err); showToast('Failed to delete product');
+        }
+      });
+
+      tr.querySelector('[data-open-aff]').addEventListener('click', () => {
+        if (!affiliateDisplay) { showToast('No affiliate URL'); return; }
+        window.open(affiliateDisplay, '_blank', 'noopener,noreferrer');
+      });
+
+      tr.querySelector('[data-copy-aff]').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(affiliateDisplay || '');
+          showToast('Affiliate URL copied');
+        } catch (e) { showToast('Copy failed'); }
+      });
+
+      // increment clicks field in Firestore (for manual testing or if you're aggregating clicks server-side)
+      tr.querySelector('[data-record-click]').addEventListener('click', async () => {
+        try {
+          const prodRef = doc(db,'products', id);
+          // read current
+          const snap = await getDoc(prodRef);
+          const current = snap.exists() ? (snap.data().clicks || 0) : 0;
+          await updateDoc(prodRef, { clicks: (current + 1) });
+          showToast('Recorded click for product');
+        } catch (e) { console.error(e); showToast('Failed to record click'); }
+      });
+
+      return tr;
+    }
+
+    /************************************************************************
+     * CATEGORIES: add/delete + populate product form select
+     ************************************************************************/
+    categoryForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = catName.value.trim();
+      const slug = (catSlug.value || '').trim();
+      if (!name || !slug) { showToast('Category name & slug required'); return; }
+      try {
+        // create a doc with slug as id
+        await setDoc(doc(db,'categories', slug), { id: slug, name, createdAt: serverTimestamp() });
+        catName.value = ''; catSlug.value = '';
+        showToast('Category added');
+      } catch (err) { console.error(err); showToast('Failed to add category'); }
+    });
+    refreshCategories.addEventListener('click', loadCategories);
+
+    // get category name helper
+    async function getCategoryName(catId){
+      if (!catId) return '';
+      try {
+        const snap = await getDoc(doc(db,'categories', catId));
+        if (snap.exists()) return snap.data().name || '';
+      } catch(e){ }
+      return '';
+    }
+
+    // load categories and populate UI
+    async function loadCategories(){
+      try {
+        const snap = await getDocs(collection(db,'categories'));
+        categoriesList.innerHTML = '';
+        prodCategory.innerHTML = '<option value="">— none —</option>';
+        snap.forEach(d => {
+          const data = d.data();
+          // list view
+          const row = document.createElement('div');
+          row.style.display = 'flex';
+          row.style.justifyContent = 'space-between';
+          row.style.alignItems = 'center';
+          row.style.padding = '8px 0';
+          row.innerHTML = `<div><strong>${escapeHtml(data.name)}</strong> <span class="small muted">(${escapeHtml(d.id)})</span></div>
+            <div style="display:flex;gap:8px">
+              <button class="btn ghost" data-edit-cat="${d.id}">Edit</button>
+              <button class="btn" data-delete-cat="${d.id}" style="background:var(--danger)">Delete</button>
+            </div>`;
+          categoriesList.appendChild(row);
+
+          // populate select
+          const opt = document.createElement('option');
+          opt.value = d.id; opt.textContent = data.name;
+          prodCategory.appendChild(opt);
+        });
+
+        // attach category actions (delegation)
+        categoriesList.querySelectorAll('[data-delete-cat]').forEach(btn => {
+          btn.addEventListener('click', async (e)=> {
+            const id = btn.getAttribute('data-delete-cat');
+            if (!confirm(`Delete category ${id}? Products referencing it keep its id but the category name will be gone.`)) return;
+            try {
+              await deleteDoc(doc(db,'categories', id));
+              showToast('Category deleted');
+              loadCategories();
+            } catch (err) { console.error(err); showToast('Failed delete category'); }
+          });
+        });
+        categoriesList.querySelectorAll('[data-edit-cat]').forEach(btn => {
+          btn.addEventListener('click', async ()=>{
+            const id = btn.getAttribute('data-edit-cat');
+            const snap = await getDoc(doc(db,'categories', id));
+            if (!snap.exists()) { showToast('Category missing'); return; }
+            const data = snap.data();
+            catName.value = data.name || '';
+            catSlug.value = id;
+            showToast('Edit values in the form and submit (will overwrite with same id)');
+          });
+        });
+
+      } catch (err) { console.error(err); showToast('Failed to load categories'); }
+    }
+
+    /************************************************************************
+     * USERS: list, view user's orders, remove user Firestore data
+     *
+     * Note: cannot delete Auth user from client. We delete Firestore docs and
+     * optionally related orders/messages. For full Auth deletion use Admin SDK.
+     ************************************************************************/
+    async function renderUserRow(docSnap){
+      const id = docSnap.id;
+      const d = docSnap.data();
+      // count orders for user
+      let ordersCount = 0;
+      try {
+        const q = query(collection(db,'orders'), where('userId','==', id));
+        const snap = await getDocs(q);
+        ordersCount = snap.size;
+      } catch (e) { console.error(e); }
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${escapeHtml(d.name || '')}</td>
+        <td>${escapeHtml(d.email || '')}</td>
+        <td class="small">${d.createdAt ? new Date(d.createdAt.toDate()).toLocaleString() : '-'}</td>
+        <td class="small">${d.lastSeen ? new Date(d.lastSeen.toDate()).toLocaleString() : '-'}</td>
+        <td class="small">${ordersCount}</td>
+        <td>
+          <button class="btn ghost" data-view-user-orders="${id}">View Orders</button>
+          <button class="btn" data-remove-user="${id}" style="background:var(--danger)">Remove User</button>
+        </td>
+      `;
+
+      // view orders button opens modal with orders for user
+      tr.querySelector('[data-view-user-orders]').addEventListener('click', async ()=>{
+        await showUserOrders(id, d);
+      });
+
+      // remove user: delete user doc and optionally delete orders/messages
+      tr.querySelector('[data-remove-user]').addEventListener('click', async ()=>{
+        if (!confirm('Remove user Firestore data? This will delete the user document and their orders/messages. Auth account is NOT removed.')) return;
+        try {
+          // delete user's orders
+          const ordersQ = query(collection(db,'orders'), where('userId','==', id));
+          const ordersSnap = await getDocs(ordersQ);
+          const batch = writeBatch(db);
+          ordersSnap.forEach(o => batch.delete(doc(db,'orders', o.id)));
+          // delete messages
+          const msgsQ = query(collection(db,'messages'), where('userId','==', id));
+          const msgsSnap = await getDocs(msgsQ);
+          msgsSnap.forEach(m => batch.delete(doc(db,'messages', m.id)));
+          // delete user doc
+          batch.delete(doc(db,'users', id));
+          await batch.commit();
+          showToast('Removed user data (orders/messages/doc). To delete Auth account use Admin SDK.');
+        } catch (err) {
+          console.error(err); showToast('Failed to remove user');
+        }
+      });
+
+      return tr;
+    }
+
+    // modal: show orders for a user
+    async function showUserOrders(userId, userData){
+      userOrdersTitle.textContent = `Orders for ${userData?.name || userId}`;
+      userOrdersContent.innerHTML = '';
+      try {
+        const q = query(collection(db,'orders'), where('userId','==', userId), orderBy('createdAt','desc'));
+        const snap = await getDocs(q);
+        if (snap.empty) userOrdersContent.innerHTML = '<div class="muted-block">No orders</div>';
+        snap.forEach(d => {
+          const data = d.data();
+          const node = document.createElement('div');
+          node.className = 'card';
+          node.style.marginBottom = '8px';
+          node.innerHTML = `<div style="display:flex;justify-content:space-between"><div><strong>Order ${d.id}</strong><div class="small">${data.createdAt ? new Date(data.createdAt.toDate()).toLocaleString() : ''}</div></div><div><strong>${data.status}</strong></div></div>
+            <div style="margin-top:8px">${(data.items||[]).map(it=>`${escapeHtml(it.name)} x${it.qty}`).join('<br>')}</div>
+            <div style="margin-top:8px;font-weight:800">Total: $${(data.total||0).toFixed(2)}</div>`;
+          userOrdersContent.appendChild(node);
+        });
+        userOrdersModal.classList.add('open');
+      } catch (err) {
+        console.error(err); showToast('Failed to load user orders');
+      }
+    }
+    closeUserOrders.addEventListener('click', ()=> userOrdersModal.classList.remove('open'));
+
+    /************************************************************************
+     * ORDERS: render rows and update status
+     ************************************************************************/
+    function renderOrderRow(orderDoc){
+      const id = orderDoc.id;
+      const data = orderDoc.data();
+      const tr = document.createElement('tr');
+      const itemsSummary = (data.items || []).map(i => `${i.name} x${i.qty}`).join(', ');
+      tr.innerHTML = `
+        <td>${id}</td>
+        <td>${escapeHtml(data.userEmail || data.userId || 'guest')}</td>
+        <td style="max-width:320px">${escapeHtml(itemsSummary)}</td>
+        <td>$${(data.total || 0).toFixed(2)}</td>
+        <td><span class="status ${statusClass(data.status || 'Pending')}">${escapeHtml(data.status || 'Pending')}</span></td>
+        <td>
+          <select data-orderid="${id}">
+            <option value="Pending">Pending</option>
+            <option value="Processing">Processing</option>
+            <option value="Shipped">Shipped</option>
+            <option value="Delivered">Delivered</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+          <button class="btn ghost" data-view-order="${id}">View</button>
+        </td>
+      `;
+      tr.querySelector('select').value = data.status || 'Pending';
+      tr.querySelector('select').addEventListener('change', async (e)=>{
+        try {
+          await updateDoc(doc(db,'orders', id), { status: e.target.value, updatedAt: serverTimestamp() });
+          showToast('Order status updated');
+        } catch (err) { console.error(err); showToast('Failed to update'); }
+      });
+      tr.querySelector('[data-view-order]').addEventListener('click', ()=> alert(JSON.stringify(data, null, 2)));
+      return tr;
+    }
+    function statusClass(status) {
+      if (status === 'Pending') return 'pending';
+      if (status === 'Processing') return 'processing';
+      if (status === 'Shipped' || status === 'Delivered') return 'shipped';
+      if (status === 'Cancelled') return 'cancel';
+      return '';
+    }
+
+    /************************************************************************
+     * MESSAGES: render and delete
+     ************************************************************************/
+    function renderMessageRow(msgDoc){
+      const id = msgDoc.id;
+      const d = msgDoc.data();
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${escapeHtml(d.name || '—')}</td>
+        <td>${escapeHtml(d.email || '—')}</td>
+        <td style="max-width:360px">${escapeHtml(d.message || '')}</td>
+        <td class="small">${d.createdAt ? new Date(d.createdAt.toDate()).toLocaleString() : '-'}</td>
+        <td><button class="btn ghost" data-delete-msg="${id}">Delete</button></td>
+      `;
+      tr.querySelector('[data-delete-msg]').addEventListener('click', async ()=>{
+        if (!confirm('Delete message?')) return;
+        try { await deleteDoc(doc(db,'messages', id)); showToast('Deleted message'); } catch (e){ console.error(e); showToast('Failed'); }
+      });
+      return tr;
+    }
+
+    /************************************************************************
+     * Realtime subscriptions: products, orders, messages, users, categories
+     ************************************************************************/
+    function subscribeRealtime(){
+      // products
+      if (unsubscribeProducts) unsubscribeProducts();
+      unsubscribeProducts = onSnapshot(collection(db,'products'), snapshot=>{
+        statProducts.textContent = snapshot.size;
+        productsTableBody.innerHTML = '';
+        // build array for top clicks
+        const arr = [];
+        snapshot.forEach(docSnap => {
+          arr.push({ id: docSnap.id, ...docSnap.data() });
+        });
+        // render rows (async because category name resolution)
+        (async ()=>{
+          for (const p of arr){
+            const fakeDoc = { id: p.id, data: ()=>p };
+            const row = await renderProductRow(fakeDoc);
+            productsTableBody.appendChild(row);
+          }
+          // update dashboard clicks and top-clicked
+          const totalClicks = arr.reduce((s,it)=> s + (it.clicks||0), 0);
+          statClicks.textContent = totalClicks;
+          const top = arr.slice().sort((a,b)=> (b.clicks||0) - (a.clicks||0)).slice(0,5);
+          topClickedList.innerHTML = '';
+          top.forEach(t => {
+            const div = document.createElement('div');
+            div.style.padding='8px 0';
+            div.innerHTML = `<strong>${escapeHtml(t.name)}</strong> — ${t.clicks || 0} clicks`;
+            topClickedList.appendChild(div);
+          });
+        })();
+      }, err => console.error('products snap', err));
+
+      // orders
+      if (unsubscribeOrders) unsubscribeOrders();
+      unsubscribeOrders = onSnapshot(query(collection(db,'orders'), orderBy('createdAt','desc')), snapshot=>{
+        statOrders.textContent = snapshot.size;
+        ordersTableBody.innerHTML = '';
+        snapshot.forEach(docSnap => ordersTableBody.appendChild(renderOrderRow(docSnap)));
+      }, err => console.error('orders snap', err));
+
+      // messages
+      if (unsubscribeMessages) unsubscribeMessages();
+      unsubscribeMessages = onSnapshot(query(collection(db,'messages'), orderBy('createdAt','desc')), snapshot=>{
+        messagesTableBody.innerHTML = '';
+        snapshot.forEach(docSnap => messagesTableBody.appendChild(renderMessageRow(docSnap)));
+      }, err => console.error('messages snap', err));
+
+      // users
+      if (unsubscribeUsers) unsubscribeUsers();
+      unsubscribeUsers = onSnapshot(collection(db,'users'), async snapshot=>{
+        statUsers.textContent = snapshot.size;
+        usersTableBody.innerHTML = '';
+        for (const docSnap of snapshot.docs){
+          const row = await renderUserRow(docSnap);
+          usersTableBody.appendChild(row);
+        }
+      }, err => console.error('users snap', err));
+
+      // categories (listen for changes and populate select)
+      if (unsubscribeCategories) unsubscribeCategories();
+      unsubscribeCategories = onSnapshot(collection(db,'categories'), snapshot=>{
+        // populate select and list
+        prodCategory.innerHTML = '<option value="">— none —</option>';
+        categoriesList.innerHTML = '';
+        snapshot.forEach(docSnap => {
+          const d = docSnap.data();
+          const opt = document.createElement('option'); opt.value = docSnap.id; opt.textContent = d.name;
+          prodCategory.appendChild(opt);
+          const item = document.createElement('div');
+          item.style.display='flex'; item.style.justifyContent='space-between'; item.style.padding='8px 0';
+          item.innerHTML = `<div><strong>${escapeHtml(d.name)}</strong> <span class="small muted">(${escapeHtml(docSnap.id)})</span></div>
+            <div style="display:flex;gap:8px">
+              <button class="btn ghost" data-edit-cat="${docSnap.id}">Edit</button>
+              <button class="btn" data-delete-cat="${docSnap.id}" style="background:var(--danger)">Delete</button>
+            </div>`;
+          categoriesList.appendChild(item);
+        });
+
+        // attach handlers for category actions
+        categoriesList.querySelectorAll('[data-delete-cat]').forEach(btn=>{
+          btn.addEventListener('click', async ()=>{
+            const id = btn.getAttribute('data-delete-cat');
+            if (!confirm(`Delete category ${id}?`)) return;
+            try { await deleteDoc(doc(db,'categories', id)); showToast('Category deleted'); } catch(e){ console.error(e); showToast('Failed'); }
+          });
+        });
+        categoriesList.querySelectorAll('[data-edit-cat]').forEach(btn=>{
+          btn.addEventListener('click', async ()=>{
+            const id = btn.getAttribute('data-edit-cat');
+            const snap = await getDoc(doc(db,'categories', id));
+            if (!snap.exists()) { showToast('Missing'); return; }
+            const d = snap.data();
+            catName.value = d.name; catSlug.value = id;
+            showToast('Edit category in form (submit will overwrite same id)');
+          });
+        });
+      }, err => console.error('cats snap', err));
+    }
+
+    /************************************************************************
+     * DASHBOARD utility actions
+     ************************************************************************/
+    // Export users to CSV (reads 'users' collection)
+    exportUsersCsv.addEventListener('click', async ()=>{
+      try {
+        const snap = await getDocs(collection(db,'users'));
+        const rows = [['id','name','email','createdAt','lastSeen']];
+        snap.forEach(d => {
+          const data = d.data();
+          rows.push([d.id, data.name||'', data.email||'', data.createdAt ? data.createdAt.toDate().toISOString() : '', data.lastSeen ? data.lastSeen.toDate().toISOString() : '']);
+        });
+        const csv = rows.map(r => r.map(cell => `"${String(cell||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'users.csv'; a.click();
+        URL.revokeObjectURL(url);
+        showToast('Users exported');
+      } catch (err) { console.error(err); showToast('Export failed'); }
+    });
+
+    // Recount clicks by summing product.clicks and potential clicks collection
+    recountClicksBtn.addEventListener('click', async ()=>{
+      try {
+        const snap = await getDocs(collection(db,'products'));
+        let sum = 0;
+        snap.forEach(d => sum += (d.data().clicks || 0));
+        // optionally count clicks collection
+        let clicksDocs = 0;
+        try {
+          const cSnap = await getDocs(collection(db,'clicks'));
+          clicksDocs = cSnap.size;
+        } catch(e) { /* ignore if no collection */ }
+        statClicks.textContent = sum + clicksDocs;
+        showToast('Clicks recounted');
+      } catch(e){ console.error(e); showToast('Failed recount'); }
+    });
+
+    // Cleanup orphan orders (orders referencing missing user) - example helper
+    cleanupOrphanOrdersBtn.addEventListener('click', async ()=>{
+      if (!confirm('Delete orders where userId is missing from users collection?')) return;
+      try {
+        const ordersSnap = await getDocs(collection(db,'orders'));
+        let removed = 0;
+        for (const o of ordersSnap.docs){
+          const data = o.data();
+          if (data.userId) {
+            const userSnap = await getDoc(doc(db,'users', data.userId));
+            if (!userSnap.exists()) {
+              await deleteDoc(doc(db,'orders', o.id));
+              removed++;
+            }
+          }
+        }
+        showToast(`Removed ${removed} orphan orders`);
+      } catch (e){ console.error(e); showToast('Cleanup failed'); }
+    });
+
+    /************************************************************************
+     * ORDERS & MESSAGES realtime handled in subscribeRealtime (render functions)
+     ************************************************************************/
+
+    /************************************************************************
+     * ADMIN AUTH
+     ************************************************************************/
+    const adminSignInBtn = document.getElementById('adminSignInBtn');
+    const adminSignOutBtn = document.getElementById('adminSignOutBtn');
+
+    adminSignInBtn.addEventListener('click', async ()=> {
+      const email = document.getElementById('adminEmailInput').value.trim();
+      const pass = document.getElementById('adminPassInput').value;
+      if (!email || !pass) { showToast('Enter admin credentials'); return; }
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+        showToast('Signed in');
+      } catch (err) { console.error(err); showToast('Sign-in failed'); }
+    });
+
+    adminSignOutBtn.addEventListener('click', async ()=> {
+      try { await signOut(auth); showToast('Signed out'); } catch(e){ showToast('Sign out failed'); }
+    });
+
+    document.getElementById('navLogout').addEventListener('click', async ()=>{
+      if (confirm('Sign out?')) {
+        try { await signOut(auth); showToast('Signed out'); } catch(e){ showToast('Failed'); }
+      }
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user;
+      if (user) {
+        UI.adminEmailLabel.textContent = user.email || user.uid;
+        UI.statusIndicator.textContent = 'Connected';
+        subscribeRealtime();
+      } else {
+        UI.adminEmailLabel.textContent = 'not signed';
+        UI.statusIndicator.textContent = 'Disconnected';
+        // detach listeners
+        if (unsubscribeProducts) unsubscribeProducts();
+        if (unsubscribeOrders) unsubscribeOrders();
+        if (unsubscribeMessages) unsubscribeMessages();
+        if (unsubscribeUsers) unsubscribeUsers();
+        if (unsubscribeCategories) unsubscribeCategories();
+        unsubscribeProducts = unsubscribeOrders = unsubscribeMessages = unsubscribeUsers = unsubscribeCategories = null;
+        // clear UI counts
+        statProducts.textContent = '0'; statUsers.textContent = '0'; statOrders.textContent = '0'; statClicks.textContent = '0';
+        productsTableBody.innerHTML=''; ordersTableBody.innerHTML=''; messagesTableBody.innerHTML=''; usersTableBody.innerHTML=''; categoriesList.innerHTML='';
+      }
+    });
+
+    /************************************************************************
+     * Utility functions & initialization
+     ************************************************************************/
+    function escapeHtml(s){ return String(s||'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+
+    // initial load
+    (function init(){
+      resetProductForm();
+      document.getElementById('navDashboard').click();
+      loadAffiliateTag();
+      showToast('Admin panel ready. Sign in to manage data.');
+    })();
+
+  </script>
+</body>
+</html>
